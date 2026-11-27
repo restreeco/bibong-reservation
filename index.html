@@ -1196,7 +1196,7 @@
           "오후 잔여 <b>" + q.left + "/" + q.cap + "건</b>") + "</div></div></div>";
     } else {
       qBox.innerHTML = '<div class="quota"><div><div class="q-t">목·금·토·일은 6개 시간대 모두 예약할 수 있습니다</div>' +
-        '<div class="q-n">시간당 정원 <b>' + settings.slotCapacity + "팀</b></div></div></div>";
+        '<div class="q-n">면회 시간당 정원 <b>' + settings.slotCapacity + "팀</b></div></div></div>";
     }
 
     var html = "";
@@ -1640,7 +1640,7 @@
     settings.slotCapacity = Math.round(cap);
     settings.adminPassword = pw;
     saveSettings();
-    toast("저장했습니다. 시간당 정원 " + settings.slotCapacity + "팀");
+    toast("저장했습니다. 면회 시간당 정원 " + settings.slotCapacity + "팀");
     $("#setBody").hidden = true;
     $("#setToggle").textContent = "변경";
     renderAdmin();
