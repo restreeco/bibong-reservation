@@ -823,7 +823,7 @@
     try { var v = JSON.parse(s); return v == null ? fallback : v; } catch (e) { return fallback; }
   }
   function loadSettings() {
-    var base = { webAppUrl: "https://script.google.com/macros/s/AKfycbxwGn8yynyHYLmuODjKUJl3gCdFmjVmuZEWY7T_wRrnXruXUSlJNGj2N6aLsWBdhXpZ-g/exec", slotCapacity: 2, adminPassword: CONFIG.defaultPassword, lastSync: "" };
+    var base = { webAppUrl: "https://script.google.com/macros/s/AKfycbxkjHPzezFdKkRpA1RskVpzp9Th5AFrkn2PtzlTxUZ_XUF_GJbAUNzznsgnLnt5luxRug/exec", slotCapacity: 2, adminPassword: CONFIG.defaultPassword, lastSync: "" };
     var s = {};
     try { s = safeJSON(localStorage.getItem(SET_KEY), {}) || {}; } catch (e) { s = {}; }
     for (var k in base) { if (s[k] === undefined) s[k] = base[k]; }
