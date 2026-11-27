@@ -445,7 +445,7 @@
       <section class="view" id="view-book">
         <div class="notice">
           <span class="ico" aria-hidden="true">🕊</span>
-          <div><b>면회·외출·외박</b>은 목·금·토·일 6개 시간대, <b>월·화·수</b>는 오후 시간대만 하루 3건까지 예약됩니다. 병원관련예약은 시간을 직접 정하실 수 있습니다.</div>
+          <div><b>면회</b>는 목·금·토·일 6개 시간대·시간당 2팀, <b>월·화·수</b>는 오후 하루 3건까지 예약됩니다. <b>외출·외박</b>은 같은 시간대에 건수 제한 없이, <b>병원관련예약</b>은 시간을 직접 정해 접수됩니다.</div>
         </div>
 
         <ol class="stepper" id="stepper">
@@ -592,7 +592,8 @@
         <div class="card">
           <h2 class="card-title"><span class="num" style="background:var(--gold);color:#2f2405">i</span>이용 안내</h2>
           <ul class="info-list">
-            <li><b>면회 시간</b> — 목·금·토·일 10:30·11:00·13:30·14:00·15:00·16:00<br>월·화·수 13:30~16:00 (오후 하루 3건)</li>
+            <li><b>면회 시간</b> — 목·금·토·일 10:30·11:00·13:30·14:00·15:00·16:00<br>월·화·수 13:30~16:00 (오후 하루 3건, 시간당 2팀)</li>
+            <li><b>외출·외박</b> — 면회와 같은 시간대에 인원·건수 제한 없이 예약할 수 있습니다.</li>
             <li><b>병원관련예약</b> — 진료 시간에 맞춰 직접 입력하며, 방문자 연락처가 꼭 필요합니다.</li>
             <li><b>변경·취소</b> — <b>내 예약</b> 탭에서 어르신 성함과 연락처로 조회한 뒤 취소할 수 있습니다.</li>
             <li><b>문의</b> — 요양원 사무실 031-355-8700</li>
@@ -711,7 +712,7 @@
             <div id="setBody" hidden>
               <div class="filter-row" style="margin-top:10px">
                 <div>
-                  <label for="capInput" class="tiny" style="font-weight:700;color:#4b4038">시간당 정원(팀)</label>
+                  <label for="capInput" class="tiny" style="font-weight:700;color:#4b4038">면회 시간당 정원(팀)</label>
                   <input type="number" id="capInput" min="1" max="10" step="1">
                 </div>
                 <div>
@@ -898,17 +899,19 @@
   function activeBookings() {
     return bookings.filter(function (b) { return b.status !== "canceled"; });
   }
+  // 정원·하루 건수는 '면회'만 셉니다. 외출·외박·병원예약은 몇 건이든 영향을 주지 않습니다.
   function slotCount(dateStr, time) {
     return activeBookings().filter(function (b) {
-      return b.date === dateStr && b.time === time && b.type !== "hospital";
+      return b.date === dateStr && b.time === time && b.type === "visit";
     }).length;
   }
   function dayCount(dateStr) {
     return activeBookings().filter(function (b) {
-      return b.date === dateStr && b.type !== "hospital";
+      return b.date === dateStr && b.type === "visit";
     }).length;
   }
-  // 병원관련예약은 6개 타임·하루 3건 제한에서 제외
+  // 면회만 6개 타임·시간당 정원·하루 3건 제한을 받고,
+  // 외출·외박·병원관련예약은 건수 제한 없이 접수합니다.
   function canBook(dateStr, time, type) {
     if (!dateStr || !time) return { ok: false, reason: "날짜와 시간을 선택해 주세요." };
     if (dateStr < todayStr()) return { ok: false, reason: "지난 날짜입니다." };
@@ -922,6 +925,7 @@
     if (isRestrictedDay(dateStr) && CONFIG.morning.indexOf(time) !== -1) {
       return { ok: false, reason: "월·화·수요일 오전은 예약할 수 없습니다." };
     }
+    if (type !== "visit") return { ok: true };   // 외출·외박은 인원·건수 제한 없음
     if (isRestrictedDay(dateStr) && dayCount(dateStr) >= CONFIG.dailyCap) {
       return { ok: false, reason: "해당 날짜는 오후 " + CONFIG.dailyCap + "건이 모두 찼습니다." };
     }
@@ -1113,10 +1117,10 @@
       else if (ds > windowEnd()) { disabled = true; }
       else if (!dayBookable(ds, state.type)) {
         disabled = true;
-        if (isRestrictedDay(ds) && dayCount(ds) >= CONFIG.dailyCap) { cls.push("full"); label = "마감"; }
+        if (state.type === "visit" && isRestrictedDay(ds) && dayCount(ds) >= CONFIG.dailyCap) { cls.push("full"); label = "마감"; }
       } else {
         cls.push("avail");
-        if (state.type !== "hospital" && isRestrictedDay(ds)) {
+        if (state.type === "visit" && isRestrictedDay(ds)) {
           var q = quotaText(ds);
           label = "오후 " + q.left + "/" + q.cap;
         }
@@ -1178,9 +1182,13 @@
     var restricted = isRestrictedDay(state.date);
     var q = quotaText(state.date);
 
-    // 오후 잔여 안내
+    // 오후 잔여 안내 (면회만 건수 제한)
     var qBox = $("#quotaBox");
-    if (restricted) {
+    if (state.type !== "visit") {
+      qBox.innerHTML = '<div class="quota"><div><div class="q-t">' +
+        (restricted ? "월·화·수요일은 오후 시간대만 예약됩니다" : "목·금·토·일은 6개 시간대 모두 예약할 수 있습니다") +
+        '</div><div class="q-n">' + TYPES[state.type].label + '은 인원·건수 제한 없이 접수됩니다</div></div></div>';
+    } else if (restricted) {
       var closed = q.left === 0;
       qBox.innerHTML = '<div class="quota' + (closed ? " closed" : "") + '">' +
         '<div><div class="q-t">월·화·수요일은 오후 시간대만 예약됩니다</div>' +
@@ -1205,6 +1213,8 @@
       } else if (!check.ok) {
         disabled = true; cls.push("closed");
         statusText = (check.reason.indexOf("정원") !== -1) ? "마감" : "예약 불가";
+      } else if (state.type !== "visit") {
+        statusText = "무제한";
       } else {
         var left = settings.slotCapacity - used;
         statusText = used === 0 ? "예약 가능" : (left > 0 ? "잔여 " + left + "팀" : "마감");
