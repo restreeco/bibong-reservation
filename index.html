@@ -113,6 +113,9 @@
   .brand-text h1{margin:0;font-size:clamp(14.6px,4.15vw,17px);letter-spacing:-.35px;font-weight:800;line-height:1.24;color:var(--bark);white-space:nowrap}
   .brand-text h1 small{display:block;font-size:clamp(8.8px,2.55vw,11px);font-weight:700;color:var(--olive);letter-spacing:.35px;margin-top:3px;white-space:nowrap}
   .brand-text p{margin:4px 0 0;font-size:12.5px;color:var(--muted);letter-spacing:-.1px;font-weight:600}
+  .usage-tag{display:inline-block;border-radius:999px;padding:1.5px 8px;font-size:10.5px;font-weight:800;letter-spacing:-.2px;vertical-align:middle;white-space:nowrap}
+  .usage-tag.internal{background:#e8eefc;color:#2c4a8a;border:1px solid #c3d2f0}
+  .usage-tag.sale{background:#fbf1dc;color:#8a5c13;border:1px solid #ecd9ad}
   .call-btn{
     flex:0 0 auto;background:#fff;border:1px solid var(--olive-soft);
     color:var(--olive-deep);border-radius:12px;padding:8px 11px;font-size:13px;font-weight:800;text-decoration:none;
@@ -322,7 +325,10 @@
     background:#fff;border:1px solid var(--line);border-left:5px solid var(--olive);
     border-radius:14px;padding:13px 13px 12px;margin:0 0 10px;box-shadow:0 4px 14px rgba(64,78,48,.06);
   }
-  .bk.canceled{border-left-color:#d7dccb;opacity:.72;background:#fafbf6}
+  .bk.canceled{border:1px solid #fecaca;border-left:5px solid #c62828;background:#fef2f2;opacity:1;box-shadow:0 4px 14px rgba(198,40,40,.08)}
+  /* 취소된 예약 — 빨간 취소선(삭선) */
+  .bk.canceled .bk-name,.bk.canceled .bk-when,.bk.canceled .bk-meta{text-decoration:line-through;text-decoration-color:#c62828;text-decoration-thickness:2px;color:#c62828}
+  .bk.canceled .bk-meta .tiny{display:inline-block;text-decoration:none;color:#a15858}
   .bk.confirmed{border-left-color:var(--ok)}
   .bk-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
   .badge{border-radius:7px;padding:3px 8px;font-size:11.5px;font-weight:800;letter-spacing:-.2px}
@@ -330,7 +336,7 @@
   .badge.st{background:#f3f4ec;color:#565e4d}
   .badge.st.pending{background:var(--warn-bg);color:#8a5c13}
   .badge.st.confirmed{background:var(--ok-bg);color:var(--ok)}
-  .badge.st.canceled{background:#f3f4ec;color:#828a76}
+  .badge.st.canceled{background:#c62828;color:#fff}
   .bk-when{margin-left:auto;font-size:13px;font-weight:800;color:var(--olive-deep);font-variant-numeric:tabular-nums}
   .bk-name{font-size:16.5px;font-weight:800;margin:7px 0 2px;letter-spacing:-.3px}
   .bk-meta{font-size:12.5px;color:var(--muted);line-height:1.55}
@@ -361,7 +367,11 @@
     width:100%;border:1.5px solid var(--line-strong);border-radius:11px;padding:10px;font-size:14px;background:#fff;min-height:44px;
   }
   .adm-row{border:1px solid var(--line);border-radius:13px;padding:11px 12px;margin-bottom:9px;background:#fff}
-  .adm-row.canceled{opacity:.62;background:#fbf8f1}
+  .adm-row.canceled{border:1px solid #fecaca;background:#fef2f2;opacity:1}
+  .adm-row.canceled .adm-time,.adm-row.canceled .adm-line{text-decoration:line-through;text-decoration-color:#c62828;text-decoration-thickness:2px;color:#c62828}
+  .adm-row.canceled .adm-line b{color:#c62828}
+  .adm-row.canceled .adm-line a{color:#c62828}
+  .adm-row.canceled .adm-line.tiny{display:inline-block;text-decoration:none;color:#a15858}
   .adm-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   .adm-time{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--olive-deep)}
   .adm-date{font-size:11.5px;color:var(--muted);font-weight:700}
@@ -450,7 +460,7 @@
       <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 157 196"><use href="#bibongMark" xlink:href="#bibongMark"/></svg></div>
       <div class="brand-text">
         <h1>비봉골든케어재활요양원<small>REHABILITATION CARE CENTER</small></h1>
-        <p>면회 · 외출 · 외박 · 병원 예약</p>
+        <p>면회 · 외출 · 외박 · 병원 예약 <span class="usage-tag internal">비봉골든케어 내부용</span></p>
       </div>
       <a class="call-btn" href="tel:0313558700" aria-label="요양원 전화 문의 031-355-8700">
         <span aria-hidden="true" style="font-size:15px">☎</span>
@@ -650,6 +660,10 @@
 
       <!-- ============ 관리자 ============ -->
       <section class="view" id="view-admin" hidden>
+        <div class="notice" role="note">
+          <span class="ico" aria-hidden="true">🏷️</span>
+          <div><b>비봉골든케어 내부용</b> 시스템입니다. (외부 판매용 아님 · 기관 전용)</div>
+        </div>
         <!-- gate -->
         <div class="card admin-gate" id="adminGate">
           <div class="lock-ico" aria-hidden="true">
@@ -697,7 +711,7 @@
                 <option value="">전체 상태</option>
                 <option value="pending">대기</option>
                 <option value="confirmed">확정</option>
-                <option value="canceled">취소</option>
+                <option value="canceled">취소됨</option>
               </select></label>
               <button class="btn btn-line btn-sm" type="button" id="resetFilter" style="align-self:end;min-height:44px">초기화</button>
               <button class="btn btn-gold btn-sm" type="button" id="csvBtn" style="align-self:end;min-height:44px">CSV 내보내기</button>
@@ -815,7 +829,7 @@
   var STATUS = {
     pending:   { label: "대기" },
     confirmed: { label: "확정" },
-    canceled:  { label: "취소" }
+    canceled:  { label: "취소됨" }
   };
 
   var STORE_KEY = "bibong.bookings.v1";
