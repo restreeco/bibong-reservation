@@ -662,7 +662,8 @@
               <input type="password" id="adminPw" inputmode="text" maxlength="24" placeholder="비밀번호" aria-label="관리자 비밀번호" autocomplete="current-password" spellcheck="false" autocapitalize="off" style="letter-spacing:4px;text-align:center;font-size:20px;font-weight:800">
               <div class="err">비밀번호가 맞지 않습니다.</div>
             </div>
-            <button class="btn btn-primary" type="submit">관리자로 들어가기</button>
+            <p id="gateLockNote" hidden role="alert" style="margin:2px 0 10px;text-align:center;font-size:12.5px;font-weight:800;color:#a1261f;line-height:1.5"></p>
+            <button class="btn btn-primary" type="submit" id="gateBtn">관리자로 들어가기</button>
           </form>
         </div>
 
@@ -1035,6 +1036,110 @@
   }
 
   /* =====================================================================
+     보안 · 입력 검증 필터 (2026-11-28)
+     · 관리자 로그인 3회 실패 → 5분 잠금
+     · 예약 연속(30초)·직전 동일 건 중복 신청 차단
+     · HTML 태그·제어문자·이상 입력 차단 및 정제
+     ===================================================================== */
+  var ADMIN_MAX_FAILS = 3;
+  var ADMIN_LOCK_MS = 300 * 1000;
+  var SUBMIT_COOLDOWN_MS = 30 * 1000;
+  var GUARD_KEY = "bibong.submit.guard.v1";
+  var ADMIN_LOCK_KEY = "bibong.admin.lock.v1";
+
+  function hasUnsafeText(v) {
+    var s = String(v == null ? "" : v);
+    if (/[\u0000-\u001F\u007F]/.test(s)) return true;                  // 제어문자
+    if (/[<>{}]/.test(s)) return true;                                 // HTML 태그·스크립트 괄호
+    if (/script\s*:|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html/i.test(s)) return true;
+    if (/\bon[a-z]+\s*=/i.test(s)) return true;                        // onclick= 등 이벤트 속성
+    return false;
+  }
+  function sanitizeText(v, max) {
+    var s = String(v == null ? "" : v)
+      .replace(/[\u0000-\u001F\u007F]+/g, " ")
+      .replace(/<[^>]*>/g, "")
+      .replace(/[<>{}]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    return max ? s.slice(0, max) : s;
+  }
+  function guardText(value, fieldId, label) {
+    if (value && hasUnsafeText(value)) { setInvalid(fieldId, true); return label; }
+    return "";
+  }
+
+  /* 연속 신청 쿨다운 · 직전 신청 서명 */
+  function loadGuard() {
+    var g = {};
+    try { g = safeJSON(localStorage.getItem(GUARD_KEY), {}) || {}; } catch (e) { g = {}; }
+    return { at: Number(g.at) || 0, sig: String(g.sig || "") };
+  }
+  function markSubmitted(sig) {
+    try { localStorage.setItem(GUARD_KEY, JSON.stringify({ at: Date.now(), sig: String(sig || "") })); } catch (e) {}
+  }
+  function cooldownLeftMs() {
+    var g = loadGuard();
+    if (!g.at) return 0;
+    var left = SUBMIT_COOLDOWN_MS - (Date.now() - g.at);
+    return left > 0 ? left : 0;
+  }
+  function bookingSig(type, date, time, phone, who) {
+    return [type, date, time, digits(phone), String(who || "").replace(/\s+/g, "")].join("|");
+  }
+
+  /* 관리자 로그인 잠금 — 3회 연속 실패 시 5분 차단 */
+  function loadAdminLock() {
+    var l = {};
+    try { l = safeJSON(localStorage.getItem(ADMIN_LOCK_KEY), {}) || {}; } catch (e) { l = {}; }
+    var fails = Number(l.fails) || 0;
+    var until = Number(l.lockedUntil) || 0;
+    if (until && until <= Date.now()) { fails = 0; until = 0; saveAdminLock(fails, until); }
+    return { fails: fails, lockedUntil: until };
+  }
+  function saveAdminLock(fails, until) {
+    try { localStorage.setItem(ADMIN_LOCK_KEY, JSON.stringify({ fails: fails, lockedUntil: until })); } catch (e) {}
+  }
+  function adminLockLeftMs() {
+    var l = loadAdminLock();
+    return l.lockedUntil > Date.now() ? l.lockedUntil - Date.now() : 0;
+  }
+  function fmtLeft(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(s / 60), r = s - m * 60;
+    return m > 0 ? (m + "분 " + (r < 10 ? "0" : "") + r + "초") : (r + "초");
+  }
+  function recordAdminFail() {
+    var l = loadAdminLock();
+    l.fails = (Number(l.fails) || 0) + 1;
+    if (l.fails >= ADMIN_MAX_FAILS) {
+      saveAdminLock(ADMIN_MAX_FAILS, Date.now() + ADMIN_LOCK_MS);
+      return { locked: true, fails: ADMIN_MAX_FAILS };
+    }
+    saveAdminLock(l.fails, 0);
+    return { locked: false, fails: l.fails };
+  }
+
+  var gateTimer = null;
+  function renderGateLock() {
+    var note = $("#gateLockNote"), btn = $("#gateBtn"), pw = $("#adminPw");
+    if (!note || !btn || !pw) return;
+    var left = adminLockLeftMs();
+    if (left > 0) {
+      note.hidden = false;
+      note.textContent = "비밀번호를 " + ADMIN_MAX_FAILS + "회 잘못 입력해 잠겼습니다. " + fmtLeft(left) + " 후 다시 시도해 주세요.";
+      pw.disabled = true; pw.value = "";
+      btn.disabled = true; btn.textContent = "잠금 중 · " + fmtLeft(left);
+      if (!gateTimer) gateTimer = setInterval(renderGateLock, 1000);
+    } else {
+      note.hidden = true; note.textContent = "";
+      pw.disabled = false; btn.disabled = false; btn.textContent = "관리자로 들어가기";
+      if (gateTimer) { clearInterval(gateTimer); gateTimer = null; }
+    }
+  }
+
+
+  /* =====================================================================
      탭 전환
      ===================================================================== */
   function setView(v) {
@@ -1324,6 +1429,14 @@
     });
   });
 
+  // 입력 수정 시 표시 해제 (이상 문자·형식 오류 표시)
+  $$("#bookingForm input, #bookingForm textarea, #bookingForm select").forEach(function (el) {
+    el.addEventListener("input", function () {
+      var f = el.closest ? el.closest(".field") : null;
+      if (f) f.classList.remove("invalid");
+    });
+  });
+
   $("#bookingForm").addEventListener("submit", function (e) {
     e.preventDefault();
     submitBooking();
@@ -1348,6 +1461,14 @@
       return;
     }
     var data = collect();
+    var badText = guardText(data.elderName, "#fElder", "어르신 성함") ||
+      guardText(data.applicantName, "#fApplicant", "신청자 성함") ||
+      guardText(data.note, "#fNote", "특이사항") ||
+      guardText(data.hospitalName, "#fHospital", "병원명");
+    if (badText) {
+      toast(badText + "에 사용할 수 없는 문자(< > { } 등)가 있습니다. 내용을 지우고 다시 입력해 주세요.", true);
+      return;
+    }
     var ok = true;
     setInvalid("#fElder", false); setInvalid("#fApplicant", false); setInvalid("#fRelation", false);
     setInvalid("#fPhone", false); setInvalid("#fReturnDate", false);
@@ -1378,7 +1499,19 @@
         digits(b.phone) === digits(data.phone);
     });
     if (dup.length) {
-      toast("같은 날짜·시간에 이미 신청한 예약이 있습니다.", true);
+      toast("같은 날짜·시간에 이미 신청한 예약이 있습니다. (중복 신청 방지)", true);
+      return;
+    }
+
+    // 연속·도배 신청 차단 — 30초 쿨다운 + 직전 신청과 동일한 건 차단
+    var wait = cooldownLeftMs();
+    if (wait > 0) {
+      toast("연속 신청이 감지되었습니다. " + Math.ceil(wait / 1000) + "초 후 다시 시도해 주세요.", true);
+      return;
+    }
+    var sig = bookingSig(state.type, state.date, state.time, data.phone, data.elderName);
+    if (loadGuard().sig === sig) {
+      toast("직전에 접수한 것과 같은 예약입니다. 중복 신청은 접수되지 않습니다.", true);
       return;
     }
 
@@ -1387,13 +1520,13 @@
       type: state.type,
       date: state.date,
       time: state.time,
-      elderName: data.elderName,
-      applicantName: data.applicantName,
+      elderName: sanitizeText(data.elderName, 40),
+      applicantName: sanitizeText(data.applicantName, 40),
       phone: formatPhone(data.phone),
-      relation: data.relation,
-      note: data.note,
+      relation: sanitizeText(data.relation, 20),
+      note: sanitizeText(data.note, 300),
       returnDate: data.returnDate,
-      hospitalName: data.hospitalName,
+      hospitalName: sanitizeText(data.hospitalName, 60),
       status: "pending",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -1401,6 +1534,7 @@
       server: false
     });
 
+    markSubmitted(sig);
     bookings.unshift(record);
     saveBookings();
     var btn = $("#submitBtn");
@@ -1628,11 +1762,15 @@
   }
 
   /* 관리자 접속 시도 기록 — 성공·실패 모두 웹앱으로 전송 (비밀번호 평문은 보내지 않음) */
-  function logAdminAccess(success) {
+  function logAdminAccess(success, extra) {
     if (!settings.webAppUrl) return;
+    var ex = extra || {};
     var payload = {
       action: "adminAccessLog",
       success: !!success,
+      locked: !!ex.locked,
+      failedAttempts: Number(ex.fails) || 0,
+      lockSeconds: Number(ex.remaining) || 0,
       facility: FACILITY.name,
       at: new Date().toISOString(),
       userAgent: String(navigator.userAgent || "").slice(0, 400),
@@ -1651,21 +1789,32 @@
 
   $("#gateForm").addEventListener("submit", function (e) {
     e.preventDefault();
+    var left = adminLockLeftMs();
+    if (left > 0) {
+      renderGateLock();
+      toast("로그인이 잠겼습니다. " + fmtLeft(left) + " 후 다시 시도해 주세요.", true);
+      return;
+    }
     var pw = $("#adminPw").value.trim();
     if (pw && pw === String(settings.adminPassword)) {
       setInvalid("#gPw", false);
+      saveAdminLock(0, 0);
       setAdminAuthed(true);
       $("#adminPw").value = "";
       renderAdmin();
+      renderGateLock();
       toast("관리자 화면입니다.");
       logAdminAccess(true);
     } else {
       setInvalid("#gPw", true);
       $("#adminPw").select();
-      if (pw) logAdminAccess(false);
+      if (!pw) { renderGateLock(); return; }   // 빈 입력은 실패 횟수에 넣지 않음
+      var fail = recordAdminFail();
+      logAdminAccess(false, { locked: fail.locked, fails: fail.fails, remaining: fail.locked ? ADMIN_LOCK_MS / 1000 : 0 });
+      renderGateLock();
+      if (fail.locked) toast("비밀번호를 " + ADMIN_MAX_FAILS + "회 잘못 입력해 " + (ADMIN_LOCK_MS / 60000) + "분 동안 로그인이 잠깁니다.", true);
     }
   });
-
   $("#adminLogout").addEventListener("click", function () {
     setAdminAuthed(false);
     renderAdmin();
@@ -2034,6 +2183,7 @@
 
   function init() {
     setView("book");
+    renderGateLock();
     // 마지막 조회 정보 복원
     try {
       var lk = safeJSON(localStorage.getItem(LOOKUP_KEY), null);
