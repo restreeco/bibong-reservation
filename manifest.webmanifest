@@ -1,0 +1,25 @@
+{
+  "name": "비봉골든케어 예약",
+  "short_name": "비봉예약",
+  "description": "비봉골든케어재활요양원 면회·외출·외박·병원 예약",
+  "start_url": "/bibong-reservation/",
+  "scope": "/bibong-reservation/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf9f5",
+  "theme_color": "#2f5d3a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
