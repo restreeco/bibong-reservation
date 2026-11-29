@@ -519,7 +519,7 @@
       <section class="view" id="view-book">
         <div class="notice">
           <span class="ico" aria-hidden="true">🕊</span>
-          <div><b>면회</b>는 목·금·토·일 6개 시간대·시간당 2팀, <b>월·화·수</b>는 오후 하루 3건까지 예약됩니다. <b>외출·외박</b>은 같은 시간대에 건수 제한 없이, <b>병원관련예약</b>은 시간을 직접 정해 접수됩니다.</div>
+          <div><b>면회</b>는 최소 하루 전(내일 이후)부터 예약 가능하며, 목·금·토·일 6개 시간대·시간당 2팀, <b>월·화·수</b>는 오후 하루 3건까지 예약됩니다. <b>외출·외박</b>은 같은 시간대에 건수 제한 없이, <b>병원관련예약</b>은 시간을 직접 정해 접수됩니다.</div>
         </div>
 
         <ol class="stepper" id="stepper">
@@ -538,7 +538,7 @@
             </button>
             <button class="type-btn" data-type="outing" type="button">
               <span class="type-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 6-7 3 3"/><path d="M3 21h18"/><circle cx="18" cy="6" r="2.2"/></svg></span>
-              <span><span class="type-name">외출</span><span class="type-desc">당일 외출 신청</span></span>
+              <span><span class="type-name">외출</span><span class="type-desc">외출 신청</span></span>
             </button>
             <button class="type-btn" data-type="overnight" type="button">
               <span class="type-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a2 2 0 0 1 2-2h12a3 3 0 0 1 3 3v5"/><path d="M3 18h18"/><path d="M6 10V7a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v3"/><path d="M7 21v-3M17 21v-3"/></svg></span>
@@ -673,7 +673,7 @@
         <div class="card">
           <h2 class="card-title"><span class="num" style="background:var(--gold);color:#2f2405">i</span>이용 안내</h2>
           <ul class="info-list">
-            <li><b>면회 시간</b> — 목·금·토·일 10:30·11:00·13:30·14:00·15:00·16:00<br>월·화·수 13:30~16:00 (오후 하루 3건, 시간당 2팀)</li>
+            <li><b>면회 시간</b> — 최소 하루 전(내일 이후) 예약 필수 · 목·금·토·일 10:30·11:00·13:30·14:00·15:00·16:00<br>월·화·수 13:30~16:00 (오후 하루 3건, 시간당 2팀)</li>
             <li><b>외출·외박</b> — 면회와 같은 시간대에 인원·건수 제한 없이 예약할 수 있습니다.</li>
             <li><b>병원관련예약</b> — 진료 시간에 맞춰 직접 입력하며, 방문자 연락처가 꼭 필요합니다.</li>
             <li><b>변경·취소</b> — <b>내 예약</b> 탭에서 어르신 성함과 연락처로 조회한 뒤 취소할 수 있습니다.</li>
@@ -875,7 +875,7 @@
 
   var TYPES = {
     visit:     { label: "면회",        desc: "어르신 면회 신청",     icon: "visit" },
-    outing:    { label: "외출",        desc: "당일 외출 신청",       icon: "outing" },
+    outing:    { label: "외출",        desc: "외출 신청",            icon: "outing" },
     overnight: { label: "외박",        desc: "숙박 외박 신청",       icon: "overnight" },
     hospital:  { label: "병원관련예약", desc: "병원 방문·진료 동행", icon: "hospital" }
   };
@@ -1010,6 +1010,7 @@
   function canBook(dateStr, time, type) {
     if (!dateStr || !time) return { ok: false, reason: "날짜와 시간을 선택해 주세요." };
     if (dateStr < todayStr()) return { ok: false, reason: "지난 날짜입니다." };
+    if (type === "visit" && dateStr <= todayStr()) return { ok: false, reason: "면회는 최소 하루 전(내일 이후)부터 예약할 수 있습니다." };
     if (dateStr > windowEnd()) return { ok: false, reason: "예약 가능 기간(" + CONFIG.windowDays + "일)이 지났습니다." };
     if (type === "hospital") {
       if (time.length < 4) return { ok: false, reason: "방문 시간을 입력해 주세요." };
