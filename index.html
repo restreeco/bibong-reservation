@@ -2367,12 +2367,36 @@
     showInstallBanner(false);
   });
   var ua = navigator.userAgent || '';
-  var isKakao = /KAKAOTALK/i.test(ua);
-  var isOtherInApp = !isKakao && /NAVER|Instagram|Line|FBAN|FBAV|DaumApps/i.test(ua);
+  var isAndroid = /Android/i.test(ua);
   var isIOS = /iPhone|iPad|iPod/i.test(ua);
-  if (isKakao && !sessionStorage.getItem('bibong_kakao_ext_tried')) {
-    sessionStorage.setItem('bibong_kakao_ext_tried', '1');
-    location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+  var isKakao = /KAKAOTALK/i.test(ua);
+  var isLine = /\bLine\//i.test(ua);
+  var isInApp = isKakao || isLine || /NAVER|Instagram|FBAN|FBAV|DaumApps|BAND|Karrot|Kakaostory|Whale\/\d.*Mobile.*wv|; wv\)/i.test(ua);
+  var curUrl = location.href;
+
+  function openExternalBrowser() {
+    if (isKakao) {
+      location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(curUrl);
+      return;
+    }
+    if (isLine) {
+      var sep = curUrl.indexOf('?') >= 0 ? '&' : '?';
+      if (!/[?&]openExternalBrowser=1/.test(curUrl)) {
+        location.href = curUrl + sep + 'openExternalBrowser=1';
+      }
+      return;
+    }
+    if (isAndroid) {
+      var noProto = curUrl.replace(/^https?:\/\//i, '');
+      location.href = 'intent://' + noProto + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(curUrl) + ';end';
+    }
+  }
+
+  if (isInApp && !sessionStorage.getItem('bibong_ext_tried')) {
+    sessionStorage.setItem('bibong_ext_tried', '1');
+    if (isKakao || isLine || isAndroid) {
+      openExternalBrowser();
+    }
   }
   function showManualBanner(title, desc, btnLabel, onBtn) {
     if (banner || sessionStorage.getItem('bibong_pwa_dismissed')) return;
@@ -2400,35 +2424,35 @@
     banner.appendChild(btns);
     document.body.appendChild(banner);
   }
-  if (isKakao) {
+  if (isInApp) {
     window.addEventListener('load', function(){
       setTimeout(function(){
+        var canForceOpen = isKakao || isLine || isAndroid;
         showManualBanner(
           '외부 브라우저에서 열기',
-          isIOS ? '사파리(Safari)에서 열려야 홈 화면에 앱으로 추가할 수 있어요' : '크롬 등 기본 브라우저에서 열려야 홈 화면에 앱으로 추가할 수 있어요',
-          '브라우저 열기',
-          function(){ location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); }
-        );
-      }, 900);
-    });
-  } else if (isOtherInApp) {
-    window.addEventListener('load', function(){
-      setTimeout(function(){
-        showManualBanner(
-          '비봉골든케어 예약 앱 설치',
-          '우측 상단/하단 메뉴(⋮) → <b>다른 브라우저로 열기</b> 후 홈 화면에 추가해 주세요'
+          isIOS && !isKakao
+            ? '공유(□↑) → <b>Safari로 열기</b> 후 홈 화면에 추가해 주세요'
+            : (isIOS ? '사파리(Safari)에서 열려야 홈 화면에 앱으로 추가할 수 있어요' : '크롬 등 기본 브라우저에서 열려야 홈 화면에 앱으로 추가할 수 있어요'),
+          canForceOpen ? '브라우저 열기' : '주소 복사',
+          function(){
+            if (canForceOpen) {
+              openExternalBrowser();
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(curUrl).then(function(){ toast('주소가 복사되었습니다. 사파리에 붙여넣어 주세요.'); });
+            }
+          }
         );
       }, 900);
     });
   } else if (isIOS && !/CriOS|FxiOS/i.test(ua)) {
     window.addEventListener('load', function(){ setTimeout(function(){ showInstallBanner(true); }, 1200); });
-  } else if (/Android/i.test(ua)) {
+  } else if (isAndroid) {
     window.addEventListener('load', function(){
       setTimeout(function(){
         if (!deferredPrompt) {
           showManualBanner(
             '비봉골든케어 예약 앱 설치',
-            '브라우저 메뉴(⋮) → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 눌러 주세요'
+            '브라우저 메뉴(⋮ 또는 ≡) → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 눌러 주세요'
           );
         }
       }, 2200);
