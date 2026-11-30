@@ -15,6 +15,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
 <title>비봉골든케어재활요양원 예약 — 면회·외출·외박·병원</title>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-63DJZDPMQT"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-63DJZDPMQT');
+</script>
 <meta name="description" content="비봉골든케어재활요양원 면회·외출·외박·병원관련예약 신청 앱">
 <meta name="theme-color" content="#f4f7ee">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1703,6 +1711,9 @@
   }
 
   function showSuccess(b, offline) {
+    if (typeof gtag === "function") {
+      gtag("event", "reservation_submit", { reservation_type: b.type || "visit", offline: !!offline });
+    }
     openSheet(
       '<div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L20 7"/></svg></div>' +
       "<h3>예약 신청이 접수되었습니다</h3>" +
@@ -2347,7 +2358,9 @@
       ok.onclick = function(){
         if (!deferredPrompt) return;
         deferredPrompt.prompt();
-        deferredPrompt.userChoice.finally(function(){ deferredPrompt = null; if(banner) banner.remove(); });
+        deferredPrompt.userChoice.then(function(choice){
+          if (typeof gtag === 'function') gtag('event', 'pwa_install_prompt', { outcome: choice && choice.outcome ? choice.outcome : 'unknown' });
+        }).finally(function(){ deferredPrompt = null; if(banner) banner.remove(); });
       };
       btns.appendChild(ok);
     }
@@ -2366,6 +2379,12 @@
     deferredPrompt = e;
     showInstallBanner(false);
   });
+  window.addEventListener('appinstalled', function(){
+    if (typeof gtag === 'function') gtag('event', 'pwa_installed');
+  });
+  if ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true) {
+    if (typeof gtag === 'function') gtag('event', 'pwa_launch');
+  }
   var ua = navigator.userAgent || '';
   var isAndroid = /Android/i.test(ua);
   var isIOS = /iPhone|iPad|iPod/i.test(ua);
