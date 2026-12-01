@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bibong-res-pwa-v1';
+const CACHE_NAME = 'bibong-res-pwa-v2';
 const ASSETS = [
   '/bibong-reservation/',
   '/bibong-reservation/index.html',
@@ -28,8 +28,9 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || url.includes('script.google.com') || url.includes('googleusercontent.com')) {
     return;
   }
+  const isNav = event.request.mode === 'navigate' || url.endsWith('/bibong-reservation/') || url.endsWith('.html');
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, isNav ? { cache: 'no-cache' } : undefined)
       .then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const clone = res.clone();
