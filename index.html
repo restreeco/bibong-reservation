@@ -1853,11 +1853,11 @@
      관리자
      ===================================================================== */
   function isAdminAuthed() {
-    try { return sessionStorage.getItem(SESSION_KEY) === "1"; } catch (e) { return state.adminAuthed; }
+    try { return localStorage.getItem(SESSION_KEY) === "1"; } catch (e) { return state.adminAuthed; }
   }
   function setAdminAuthed(on) {
     state.adminAuthed = on;
-    try { on ? sessionStorage.setItem(SESSION_KEY, "1") : sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+    try { on ? localStorage.setItem(SESSION_KEY, "1") : localStorage.removeItem(SESSION_KEY); } catch (e) {}
   }
 
   /* 관리자 접속 시도 기록 — 성공·실패 모두 웹앱으로 전송 (비밀번호 평문은 보내지 않음) */
