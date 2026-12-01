@@ -1,7 +1,7 @@
 {
-  "name": "비봉골든케어 재활요양원 면회 예약 시스템",
-  "short_name": "비봉골든케어 재활요양원 면회 예약 시스템",
-  "description": "비봉골든케어재활요양원 면회·외출·외박 예약",
+  "name": "면회 예약 어플 보호자용",
+  "short_name": "면회예약 보호자용",
+  "description": "면회·외출·외박 예약 보호자용 앱",
   "start_url": "/bibong-reservation/",
   "scope": "/bibong-reservation/",
   "display": "standalone",
