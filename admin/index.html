@@ -563,6 +563,7 @@
       }).catch(function () {});
     }
     var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    var isInApp = /KAKAOTALK|NAVER|Line|Instagram|FBAN|FBAV|DaumApps|BAND|Karrot/i.test(ua);
     if (!isStandalone && !isInApp) {
       $("#installBanner").hidden = false;
     }
