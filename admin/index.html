@@ -562,18 +562,26 @@
         r.update();
       }).catch(function () {});
     }
+    var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if (!isStandalone && !isInApp) {
+      $("#installBanner").hidden = false;
+    }
     window.addEventListener("beforeinstallprompt", function (e) {
       e.preventDefault();
       state.deferredPrompt = e;
       $("#installBanner").hidden = false;
+      $("#installBtn").textContent = "앱 설치";
     });
     $("#installBtn").addEventListener("click", function () {
-      if (!state.deferredPrompt) return;
-      state.deferredPrompt.prompt();
-      state.deferredPrompt.userChoice.finally(function () {
-        state.deferredPrompt = null;
-        $("#installBanner").hidden = true;
-      });
+      if (state.deferredPrompt) {
+        state.deferredPrompt.prompt();
+        state.deferredPrompt.userChoice.finally(function () {
+          state.deferredPrompt = null;
+          $("#installBanner").hidden = true;
+        });
+      } else {
+        toast("우측 상단 ⋮ 메뉴에서 '홈 화면에 추가' → '설치'를 눌러 주세요.");
+      }
     });
   })();
 
@@ -740,6 +748,17 @@
     });
   }
 
+  /* 같은 날짜·시간대 2개 초과 시 상단 2개만 유지 (취소 건 제외 기준) */
+  function capSlotTwo(items) {
+    var slotCnt = {};
+    return items.filter(function (b) {
+      if (b.status === "canceled") return true;
+      var k = b.date + " " + b.time;
+      slotCnt[k] = (slotCnt[k] || 0) + 1;
+      return slotCnt[k] <= 2;
+    });
+  }
+
   /* 주간 뷰 렌더링 */
   function getWeekDates() {
     var arr = [];
@@ -755,11 +774,12 @@
       (endD.getMonth() + 1) + "." + endD.getDate() + "(" + DOW_KR[endD.getDay()] + ")";
 
     // 7일 스트립
+    var stripBase = capSlotTwo(state.bookings.filter(function (b) { return b.status !== "canceled"; }));
     var stripHtml = days.map(function (ymd) {
       var d = parseDate(ymd);
       var dow = d.getDay();
-      var dayItems = state.bookings.filter(function (b) {
-        return b.date === ymd && b.status !== "canceled";
+      var dayItems = stripBase.filter(function (b) {
+        return b.date === ymd;
       });
       var hasPending = dayItems.some(function (b) { return b.status === "pending"; });
       var cls = ["day-cell"];
@@ -820,8 +840,8 @@
       });
     });
 
-    // 필터링 및 정렬
-    var list = weekAll.filter(function (b) {
+    // 필터링 및 정렬 + 동일 시간대 상단 2개 제한
+    var list = capSlotTwo(weekAll.filter(function (b) {
       if (state.selectedDate && b.date !== state.selectedDate) return false;
       if (!state.showCanceled && b.status === "canceled") return false;
       if (state.typeFilter && b.type !== state.typeFilter) return false;
@@ -832,7 +852,7 @@
     }).sort(function (a, b) {
       var ka = a.date + " " + a.time, kb = b.date + " " + b.time;
       return ka < kb ? -1 : (ka > kb ? 1 : 0);
-    });
+    }));
 
     var box = $("#weekList");
     if (!list.length) {
@@ -902,7 +922,7 @@
   /* 탭 2: 대기·케어포 미등록 */
   function renderActionTab() {
     var today = todayStr();
-    var needAction = state.bookings.filter(function (b) {
+    var needAction = capSlotTwo(state.bookings.filter(function (b) {
       if (b.status === "canceled") return false;
       if (b.date < today) return false;
       if (state.actionMode === "pending") return b.status === "pending";
@@ -911,7 +931,7 @@
     }).sort(function (a, b) {
       var ka = a.date + " " + a.time, kb = b.date + " " + b.time;
       return ka < kb ? -1 : (ka > kb ? 1 : 0);
-    });
+    }));
 
     var badgeCnt = state.bookings.filter(function (b) {
       return b.status !== "canceled" && b.date >= today && (b.status === "pending" || b.careforStatus !== "완료");
