@@ -1,0 +1,26 @@
+{
+  "name": "비봉골든케어 면회예약 관리자",
+  "short_name": "비봉 관리자",
+  "description": "비봉골든케어재활요양원 모바일 전용 주간 면회·외출·외박 예약 관리자 앱",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7ee",
+  "theme_color": "#546840",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
