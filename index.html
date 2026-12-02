@@ -874,7 +874,7 @@
     restrictedDays: [1, 2, 3],
     dailyCap: 3,
     windowDays: 60,
-    defaultPassword: "22457890"
+    defaultPassword: "kjm!!246476"
   };
 
   var TYPES = {
@@ -924,8 +924,8 @@
     var s = {};
     try { s = safeJSON(localStorage.getItem(SET_KEY), {}) || {}; } catch (e) { s = {}; }
     for (var k in base) { if (s[k] === undefined) s[k] = base[k]; }
-    // 2026-12-02 관리자 기본 비밀번호 변경 — 예전 기본값이 저장돼 있으면 새 기본값으로 올린다.
-    if (String(s.adminPassword) === "8700" || String(s.adminPassword) === "kjm!!246476") s.adminPassword = base.adminPassword;
+    // 2026-12-02 관리자 기본 비밀번호 원복 — 예전/임시 기본값이 저장돼 있으면 원래 비밀번호로 맞춘다.
+    if (String(s.adminPassword) === "8700" || String(s.adminPassword) === "22457890") s.adminPassword = base.adminPassword;
     if (!(Number(s.slotCapacity) >= 1)) s.slotCapacity = 2;
     return s;
   }
