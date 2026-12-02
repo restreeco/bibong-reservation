@@ -1,11 +1,11 @@
 const CACHE_NAME = 'bibong-admin-pwa-v8';
 const ASSETS = [
-  '/bibong-admin/',
-  '/bibong-admin/index.html',
-  '/bibong-admin/manifest.webmanifest',
-  '/bibong-admin/icon-192.png',
-  '/bibong-admin/icon-512.png',
-  '/bibong-admin/apple-touch-icon.png'
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
