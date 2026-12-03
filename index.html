@@ -2336,6 +2336,17 @@
   if (isStandalone) return;
   var deferredPrompt = null;
   var banner = null;
+  function pwaToast(msg) {
+    var t = document.getElementById('toast');
+    if (t) {
+      t.textContent = msg;
+      t.className = 'show';
+      clearTimeout(pwaToast._tm);
+      pwaToast._tm = setTimeout(function(){ t.className = ''; }, 2500);
+    } else {
+      alert(msg);
+    }
+  }
   function showIosGuideModal() {
     var old = document.getElementById('iosGuideModal');
     if (old) old.remove();
@@ -2481,7 +2492,7 @@
             if (canForceOpen) {
               openExternalBrowser();
             } else if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(curUrl).then(function(){ toast('주소가 복사되었습니다. 사파리에 붙여넣어 주세요.'); });
+              navigator.clipboard.writeText(curUrl).then(function(){ pwaToast('주소가 복사되었습니다. 사파리에 붙여넣어 주세요.'); });
             }
           }
         );
@@ -2498,9 +2509,9 @@
           '주소 복사',
           function(){
             if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(curUrl).then(function(){ toast('주소가 복사되었어요! Safari 주소창에 붙여넣어 주세요.'); });
+              navigator.clipboard.writeText(curUrl).then(function(){ pwaToast('주소가 복사되었어요! Safari 주소창에 붙여넣어 주세요.'); });
             } else {
-              toast('주소창 링크를 복사해 Safari에서 열어 주세요.');
+              pwaToast('주소창 링크를 복사해 Safari에서 열어 주세요.');
             }
           }
         );
