@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bibong-admin-pwa-v8';
+const CACHE_NAME = 'bibong-admin-pwa-v10';
 const ASSETS = [
   './',
   './index.html',
@@ -29,6 +29,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  if (url.pathname.indexOf('/pc/') !== -1) return;
 
   if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
     event.respondWith(

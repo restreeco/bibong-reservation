@@ -371,11 +371,11 @@
   </header>
 
   <div class="banner" id="inappBanner" hidden>
-    <div><b>외부 브라우저</b>에서 열면 홈 화면에 앱으로 설치할 수 있어요.</div>
+    <div id="inappBannerMsg"><b>외부 브라우저</b>에서 열면 홈 화면에 앱으로 설치할 수 있어요.</div>
     <button class="banner-btn" id="openExtBtn" type="button">크롬 열기</button>
   </div>
   <div class="banner" id="installBanner" hidden>
-    <div><b>비봉 관리자 앱</b>을 홈 화면에 추가해 바로 실행하세요.</div>
+    <div id="installBannerMsg"><b>비봉 관리자 앱</b>을 홈 화면에 추가해 바로 실행하세요.</div>
     <button class="banner-btn" id="installBtn" type="button">앱 설치</button>
   </div>
 
@@ -554,19 +554,66 @@
   }
 
   /* 인앱 브라우저 우회 & PWA */
+  function showIosInstallModal(appName) {
+    var old = document.getElementById("iosGuideModal");
+    if (old) old.remove();
+    var ov = document.createElement("div");
+    ov.id = "iosGuideModal";
+    ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.52);display:flex;align-items:flex-end;justify-content:center;padding:16px";
+    ov.innerHTML =
+      '<div style="width:100%;max-width:440px;background:#fff;border-radius:20px;padding:20px 18px;box-shadow:0 12px 32px rgba(0,0,0,.22);color:#22271e;font-size:14px;line-height:1.55">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">' +
+      '<b style="font-size:16px;color:#415231">아이폰(Safari) 홈 화면 추가 방법</b>' +
+      '<button type="button" id="iosGuideClose" style="border:0;background:#eef2e8;color:#415231;border-radius:8px;padding:5px 10px;font-weight:700;font-size:12px">닫기</button>' +
+      '</div>' +
+      '<p style="margin:0 0 12px;font-size:13px;color:#5f675a">아이폰은 앱스토어가 아닌 <b>Safari</b>에서 아래 3단계로 바로 앱처럼 설치할 수 있습니다.</p>' +
+      '<ol style="margin:0 0 14px;padding-left:20px;display:grid;gap:8px">' +
+      '<li>화면 아래(또는 위) <b>공유(□↑)</b> 버튼을 누릅니다.<br><span style="font-size:12px;color:#5f675a">※ 안 보이면 <b>···</b> 메뉴를 눌러 보세요.</span></li>' +
+      '<li>메뉴를 아래로 내려 <b>「홈 화면에 추가」</b>를 선택합니다.</li>' +
+      '<li>우측 상단 <b>「추가」</b>를 누르면 <b>' + appName + '</b> 아이콘이 생깁니다.</li>' +
+      '</ol>' +
+      '<button type="button" id="iosGuideOk" style="width:100%;height:42px;border:0;border-radius:12px;background:#546840;color:#fff;font-weight:800;font-size:14px">확인했어요</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+    function close() { ov.remove(); }
+    ov.addEventListener("click", function (e) { if (e.target === ov) close(); });
+    document.getElementById("iosGuideClose").addEventListener("click", close);
+    document.getElementById("iosGuideOk").addEventListener("click", close);
+  }
+  function copyCurrentUrl(okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(location.href).then(function () {
+        toast(okMsg);
+      }).catch(function () {
+        toast("주소창 링크를 복사해 Safari에서 열어 주세요.");
+      });
+    } else {
+      toast("주소창 링크를 복사해 Safari에서 열어 주세요.");
+    }
+  }
   (function initPwaAndInapp() {
     var ua = navigator.userAgent || "";
-    if (/KAKAOTALK/i.test(ua) && !/wv\)/i.test(ua)) {
+    var isAndroid = /Android/i.test(ua);
+    var isIOS = /iPhone|iPad|iPod/i.test(ua);
+    var isInApp = /KAKAOTALK|NAVER|Line|Instagram|FBAN|FBAV|DaumApps|BAND|Karrot/i.test(ua);
+    if (/KAKAOTALK/i.test(ua) && !/wv\)/i.test(ua) && !sessionStorage.getItem("bibong_ext_tried")) {
+      sessionStorage.setItem("bibong_ext_tried", "1");
       location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href);
     }
-    if (/KAKAOTALK|NAVER|Line|Instagram|FBAN|FBAV|DaumApps|BAND|Karrot/i.test(ua)) {
+    if (isInApp) {
       $("#inappBanner").hidden = false;
+      if (isIOS) {
+        $("#inappBannerMsg").innerHTML = "아이폰은 <b>Safari로 열기</b> 후 홈 화면에 추가할 수 있어요.";
+        $("#openExtBtn").textContent = "주소 복사";
+      }
       $("#openExtBtn").addEventListener("click", function () {
-        if (/Android/i.test(ua)) {
+        if (isAndroid) {
           var noScheme = location.href.replace(/^https?:\/\//, "");
           location.href = "intent://" + noScheme + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.href) + ";end";
+        } else if (isIOS) {
+          copyCurrentUrl("복사 완료! 하단/상단 공유(□↑) 또는 ··· → 'Safari로 열기'를 누르세요.");
         } else {
-          toast("우측 상단 메뉴에서 Safari로 열기를 눌러 주세요.");
+          toast("기본 브라우저에서 열기를 눌러 주세요.");
         }
       });
     }
@@ -575,10 +622,19 @@
         r.update();
       }).catch(function () {});
     }
-    var isInApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line|DaumApps|BAND|Karrot/i.test(ua);
     var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    var isIosOtherBrowser = isIOS && /CriOS|FxiOS|EdgiOS/i.test(ua);
     if (!isStandalone && !isInApp) {
       $("#installBanner").hidden = false;
+      if (isIOS) {
+        if (isIosOtherBrowser) {
+          $("#installBannerMsg").innerHTML = "<b>Safari</b>에서 열어야 아이폰 홈 화면에 앱으로 추가돼요.";
+          $("#installBtn").textContent = "주소 복사";
+        } else {
+          $("#installBannerMsg").innerHTML = "<b>아이폰 홈 화면 추가</b> — 공유(□↑) → <b>홈 화면에 추가</b>";
+          $("#installBtn").textContent = "설치 방법";
+        }
+      }
     }
     window.addEventListener("beforeinstallprompt", function (e) {
       e.preventDefault();
@@ -593,6 +649,12 @@
           state.deferredPrompt = null;
           $("#installBanner").hidden = true;
         });
+      } else if (isIOS) {
+        if (isIosOtherBrowser) {
+          copyCurrentUrl("주소가 복사되었어요! Safari 주소창에 붙여넣어 열어 주세요.");
+        } else {
+          showIosInstallModal("면회예약 관리자용");
+        }
       } else {
         toast("우측 상단 ⋮ 메뉴에서 '홈 화면에 추가' → '설치'를 눌러 주세요.");
       }
