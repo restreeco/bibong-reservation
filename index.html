@@ -461,6 +461,26 @@
   .sheet .btns .btn{flex:1}
   .sheet p.msg{text-align:center;font-size:15.5px;color:#3f4738;margin:0 0 16px;line-height:1.62}
 
+  /* ---------- 예약 변경 모달 ---------- */
+  .sheet .field{margin:0 0 11px}
+  .sheet .field label{font-size:13.5px;margin-bottom:5px}
+  .sheet .field input,.sheet .field select,.sheet .field textarea{
+    font-size:15.5px;padding:10px 11px;border-width:1.5px;border-radius:10px;background:#fff;
+  }
+  .sheet .field textarea{min-height:64px}
+  .sheet .field-row{gap:8px;margin:0 0 11px}
+  .sheet .tiny{font-size:12px;color:var(--muted);line-height:1.5}
+  .slot-pick{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+  .slot-pick button{
+    border:1.5px solid var(--line-strong);background:#fff;border-radius:10px;
+    padding:8px 6px;font-size:14.5px;font-weight:800;color:var(--ink);line-height:1.25;
+  }
+  .slot-pick button small{display:block;font-size:11.5px;font-weight:700;color:var(--muted)}
+  .slot-pick button.on{background:var(--olive);border-color:var(--olive-deep);color:#fff;box-shadow:0 4px 12px rgba(84,104,64,.22)}
+  .slot-pick button.on small{color:rgba(255,255,255,.88)}
+  .slot-pick button:disabled{background:#eceee6;border-color:#cfd3c6;color:#9aa394;cursor:default}
+  .slot-pick button:disabled small{color:#9aa394}
+
   #toast{
     position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:120;
     background:#262a21;color:#f6f8f2;border-radius:12px;padding:13px 18px;font-size:15.5px;font-weight:800;
@@ -681,7 +701,7 @@
           <ul class="info-list">
             <li><b>면회 시간</b> — 최소 하루 전(내일 이후) 예약 필수 · 목·금·토·일 10:30·11:00·13:30·14:00·15:00·16:00<br>월·화·수 13:30~16:00 (오후 하루 3건, 시간당 2팀)</li>
             <li><b>외출·외박</b> — 면회와 같은 시간대에 인원·건수 제한 없이 예약할 수 있습니다.</li>
-            <li><b>변경·취소</b> — <b>내 예약</b> 탭에서 어르신 성함과 연락처로 조회한 뒤 취소할 수 있습니다.</li>
+            <li><b>변경·취소</b> — <b>내 예약</b> 탭에서 어르신 성함과 연락처로 조회한 뒤 변경하거나 취소할 수 있습니다.</li>
             <li><b>문의</b> — 요양원 사무실 031-355-8700</li>
           </ul>
         </div>
@@ -947,14 +967,14 @@
     return {
       id: b.id || makeId(),
       type: TYPES[b.type] ? b.type : "visit",
-      date: String(b.date),
-      time: String(b.time),
+      date: normDateStr(b.date),
+      time: normTimeStr(b.time),
       elderName: String(b.elderName || ""),
       applicantName: String(b.applicantName || ""),
       phone: String(b.phone || ""),
       relation: String(b.relation || ""),
       note: String(b.note || ""),
-      returnDate: b.returnDate ? String(b.returnDate) : "",
+      returnDate: b.returnDate ? normDateStr(b.returnDate) : "",
       hospitalName: b.hospitalName ? String(b.hospitalName) : "",
       status: STATUS[b.status] ? b.status : "pending",
       createdAt: b.createdAt || new Date().toISOString(),
@@ -968,6 +988,22 @@
      날짜·시간 유틸
      ===================================================================== */
   function pad(n) { return (n < 10 ? "0" : "") + n; }
+  /* 날짜·시간 형식 통일 — 시트에서 '2026.12.05'·'2026-12-05T00:00:00.000Z'
+     같은 값이 와도 항상 YYYY-MM-DD 로 맞춰, 오늘 날짜 비교가 어긋나지 않게 합니다. */
+  function normDateStr(v) {
+    var s = String(v == null ? "" : v).trim();
+    if (!s) return "";
+    if (s.indexOf("T") !== -1) s = s.slice(0, s.indexOf("T"));
+    s = s.replace(/\./g, "-").replace(/\//g, "-");
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return m[1] + "-" + pad(Number(m[2])) + "-" + pad(Number(m[3]));
+    return s;
+  }
+  function normTimeStr(v) {
+    var s = String(v == null ? "" : v).trim();
+    var m = s.match(/^(\d{1,2}):(\d{2})/);
+    return m ? pad(Number(m[1])) + ":" + m[2] : s;
+  }
   function dateToStr(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function strToDate(s) { var p = String(s).split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
   function todayStr() { return dateToStr(new Date()); }
@@ -999,19 +1035,20 @@
     return bookings.filter(function (b) { return b.status !== "canceled"; });
   }
   // 정원·하루 건수는 '면회'만 셉니다. 외출·외박·병원예약은 몇 건이든 영향을 주지 않습니다.
-  function slotCount(dateStr, time) {
+  // exceptId : 예약 변경 시 '자기 자신의 기존 예약'은 정원에서 빼고 계산합니다.
+  function slotCount(dateStr, time, exceptId) {
     return activeBookings().filter(function (b) {
-      return b.date === dateStr && b.time === time && b.type === "visit";
+      return b.date === dateStr && b.time === time && b.type === "visit" && (!exceptId || b.id !== exceptId);
     }).length;
   }
-  function dayCount(dateStr) {
+  function dayCount(dateStr, exceptId) {
     return activeBookings().filter(function (b) {
-      return b.date === dateStr && b.type === "visit";
+      return b.date === dateStr && b.type === "visit" && (!exceptId || b.id !== exceptId);
     }).length;
   }
   // 면회만 6개 타임·시간당 정원·하루 3건 제한을 받고,
   // 외출·외박·병원관련예약은 건수 제한 없이 접수합니다.
-  function canBook(dateStr, time, type) {
+  function canBook(dateStr, time, type, exceptId) {
     if (!dateStr || !time) return { ok: false, reason: "날짜와 시간을 선택해 주세요." };
     if (dateStr < todayStr()) return { ok: false, reason: "지난 날짜입니다." };
     if (type === "visit" && dateStr <= todayStr()) return { ok: false, reason: "면회는 최소 하루 전(내일 이후)부터 예약할 수 있습니다." };
@@ -1026,10 +1063,10 @@
       return { ok: false, reason: "월·화·수요일 오전은 예약할 수 없습니다." };
     }
     if (type !== "visit") return { ok: true };   // 외출·외박은 인원·건수 제한 없음
-    if (isRestrictedDay(dateStr) && dayCount(dateStr) >= CONFIG.dailyCap) {
+    if (isRestrictedDay(dateStr) && dayCount(dateStr, exceptId) >= CONFIG.dailyCap) {
       return { ok: false, reason: "해당 날짜는 오후 " + CONFIG.dailyCap + "건이 모두 찼습니다." };
     }
-    if (slotCount(dateStr, time) >= settings.slotCapacity) {
+    if (slotCount(dateStr, time, exceptId) >= settings.slotCapacity) {
       return { ok: false, reason: "해당 시간은 정원이 찼습니다." };
     }
     return { ok: true };
@@ -1780,7 +1817,7 @@
     }
     box.innerHTML = '<div class="section-head"><h2>조회 결과</h2><span class="count">' + list.length + "건</span></div>" +
       list.map(function (b) {
-        var canCancel = b.status === "pending" || (b.status === "confirmed" && (b.date > todayStr()));
+        var canCancel = b.status !== "canceled" && b.date >= todayStr();
         return '<div class="bk ' + esc(b.status) + '">' +
           '<div class="bk-top">' +
           '<span class="badge type">' + TYPES[b.type].label + "</span>" +
@@ -1793,11 +1830,16 @@
           (b.type === "hospital" && b.hospitalName ? "<br>" + esc(b.hospitalName) : "") +
           (b.note ? "<br>특이사항: " + esc(b.note) : "") +
           '<br><span class="tiny">접수번호 ' + esc(b.id) + "</span></div>" +
-          (canCancel ? '<div class="bk-actions"><button class="btn btn-danger btn-sm" type="button" data-cancel="' + esc(b.id) + '">예약 취소</button></div>' : "") +
+          (canCancel ? '<div class="bk-actions">' +
+            '<button class="btn btn-line btn-sm" type="button" data-edit="' + esc(b.id) + '">예약 변경</button>' +
+            '<button class="btn btn-danger btn-sm" type="button" data-cancel="' + esc(b.id) + '">예약 취소</button></div>' : "") +
           "</div>";
       }).join("");
     $$("#mineResults [data-cancel]").forEach(function (btn) {
       btn.addEventListener("click", function () { askCancel(btn.dataset.cancel, true); });
+    });
+    $$("#mineResults [data-edit]").forEach(function (btn) {
+      btn.addEventListener("click", function () { openEdit(btn.dataset.edit); });
     });
   }
 
@@ -1822,6 +1864,301 @@
         renderCalendar();
       });
     });
+  }
+
+  /* =====================================================================
+     예약 변경 (2026-12-04)
+     · Apps Script v3에는 수정 action이 없어, 새 예약 create 로 저장을 확인한 뒤
+       기존 예약을 status=canceled 로 마감합니다. (새 예약이 실패하면 기존 예약은 그대로)
+     · 같은 시간대·같은 연락처로 옮기는 경우, 서버의 중복·정원 검사에 '기존 예약 자신'이
+       걸리므로 그때만 기존 예약을 먼저 취소하고, 새 예약 저장이 실패하면 상태를 되돌립니다.
+     ===================================================================== */
+  var editCtx = null;
+
+  function openEdit(id) {
+    var b = null;
+    for (var i = 0; i < bookings.length; i++) if (bookings[i].id === id) b = bookings[i];
+    if (!b) return;
+
+    editCtx = { old: b, ed: { type: b.type, date: b.date, time: b.time } };
+
+    var typeOpts = ["visit", "outing", "overnight", "hospital"].map(function (t) {
+      return '<option value="' + t + '"' + (t === b.type ? " selected" : "") + ">" + TYPES[t].label + "</option>";
+    }).join("");
+    var relOpts = ["", "보호자(자녀)", "배우자", "형제·자매", "며느리·사위", "손자·손녀", "친척", "지인"].map(function (r) {
+      return '<option value="' + esc(r) + '"' + (r === b.relation ? " selected" : "") + ">" + (r || "선택") + "</option>";
+    }).join("");
+
+    openSheet(
+      "<h3>예약 변경</h3>" +
+      '<p class="msg">' + esc(b.elderName) + " 어르신 · 접수번호 <b>" + esc(b.id) + "</b><br>" +
+      '<span class="tiny">변경하면 기존 예약은 취소되고, 새 예약은 요양원 확인 후 확정됩니다.</span></p>' +
+      '<div class="field"><label for="edType">예약 유형</label><select id="edType">' + typeOpts + "</select></div>" +
+      '<div class="field"><label for="edDate">날짜</label><input type="date" id="edDate" value="' + esc(b.date) + '"></div>' +
+      '<div class="field"><label for="edHospTime">시간</label>' +
+        '<div class="slot-pick" id="edSlots"></div>' +
+        '<p class="tiny" id="edSlotHint" hidden style="margin:6px 0 0;color:#8a5a0e"></p>' +
+        '<input type="time" id="edHospTime" step="600" hidden></div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label for="edApplicant">신청자 성함</label>' +
+        '<input type="text" id="edApplicant" maxlength="20" autocomplete="off" value="' + esc(b.applicantName) + '"></div>' +
+        '<div class="field" id="edRelationField"><label for="edRelation">관계</label><select id="edRelation">' + relOpts + "</select></div>" +
+      "</div>" +
+      '<div class="field"><label for="edPhone">연락처</label>' +
+      '<input type="tel" id="edPhone" inputmode="numeric" autocomplete="tel" maxlength="13" value="' + esc(b.phone) + '"></div>' +
+      '<div class="field" id="edReturnField" hidden><label for="edReturnDate">복귀 예정일</label>' +
+      '<input type="date" id="edReturnDate" value="' + esc(b.returnDate || "") + '"></div>' +
+      '<div class="field" id="edHospitalField" hidden><label for="edHospitalName">병원명 / 진료과</label>' +
+      '<input type="text" id="edHospitalName" maxlength="60" autocomplete="off" value="' + esc(b.hospitalName || "") + '"></div>' +
+      '<div class="field"><label for="edNote">특이사항</label>' +
+      '<textarea id="edNote" maxlength="300">' + esc(b.note || "") + "</textarea></div>" +
+      '<div class="btns"><button class="btn btn-line" type="button" id="edClose">닫기</button>' +
+      '<button class="btn btn-primary" type="button" id="edSave">변경 저장</button></div>'
+    );
+    $("#sheet").dataset.dismissible = "1";
+
+    $("#edClose").addEventListener("click", closeSheet);
+    $("#edType").addEventListener("change", function () {
+      var ed = editCtx.ed;
+      ed.type = this.value;
+      if (ed.type !== "hospital" && CONFIG.slots.indexOf(ed.time) === -1) ed.time = null;
+      syncEditFields();
+      drawEditSlots();
+    });
+    $("#edDate").addEventListener("change", function () {
+      var ed = editCtx.ed;
+      ed.date = this.value;
+      if (ed.time && !canBook(ed.date, ed.time, ed.type, editCtx.old.id).ok) ed.time = null;
+      syncEditFields();
+      drawEditSlots();
+    });
+    $("#edHospTime").addEventListener("input", function () { editCtx.ed.time = this.value; });
+    $("#edPhone").addEventListener("input", function () { this.value = formatPhone(this.value); });
+    $("#edSave").addEventListener("click", saveEdit);
+
+    syncEditFields();
+    drawEditSlots();
+  }
+
+  function syncEditFields() {
+    if (!editCtx) return;
+    var ed = editCtx.ed;
+    var isHosp = ed.type === "hospital";
+    $("#edRelationField").hidden = isHosp;
+    $("#edReturnField").hidden = ed.type !== "overnight";
+    $("#edHospitalField").hidden = !isHosp;
+    $("#edSlots").hidden = isHosp;
+    $("#edHospTime").hidden = !isHosp;
+    if (isHosp) $("#edHospTime").value = ed.time || "";
+    var dateEl = $("#edDate");
+    if (dateEl) {
+      dateEl.min = ed.type === "visit" ? addDays(todayStr(), 1) : todayStr();
+      dateEl.max = windowEnd();
+    }
+    var rd = $("#edReturnDate");
+    if (rd) rd.min = addDays(ed.date || todayStr(), 1);
+  }
+
+  function drawEditSlots() {
+    if (!editCtx) return;
+    var ed = editCtx.ed, old = editCtx.old;
+    var box = $("#edSlots");
+    if (!box) return;
+    if (ed.type === "hospital") { box.innerHTML = ""; return; }
+
+    var html = "";
+    var enabledCount = 0;
+    CONFIG.slots.forEach(function (time) {
+      var chk = canBook(ed.date, time, ed.type, old.id);
+      var reason = String(chk.reason || "");
+      var used = slotCount(ed.date, time, old.id);
+      var left = Math.max(0, settings.slotCapacity - used);
+      var disabled = !chk.ok;
+      if (!disabled) enabledCount++;
+      var label;
+      if (disabled) {
+        if (reason.indexOf("월·화·수") !== -1) label = "오전 불가";
+        else if (reason.indexOf("정원") !== -1 || reason.indexOf("모두 찼") !== -1) label = "마감";
+        else if (reason.indexOf("지난") !== -1) label = "지난 시간";
+        else if (reason.indexOf("최소 하루 전") !== -1) label = "내일부터";
+        else label = "선택 불가";
+      } else if (ed.type === "visit") {
+        label = left > 0 ? "잔여 " + left + "팀" : "마감";
+      } else {
+        label = "선택 가능";
+      }
+      html += '<button type="button" data-time="' + time + '"' +
+        (ed.time === time ? ' class="on"' : "") + (disabled ? " disabled" : "") + ">" +
+        time + "<small>" + label + "</small></button>";
+    });
+    box.innerHTML = html;
+    var hint = $("#edSlotHint");
+    if (hint) {
+      if (!enabledCount) {
+        hint.hidden = false;
+        hint.textContent = (ed.type === "visit" && ed.date <= todayStr())
+          ? "오늘 면회는 시간을 바꿀 수 없습니다. 날짜를 내일 이후로 바꾸거나, 예약 취소를 이용해 주세요."
+          : "선택한 날짜에 고를 수 있는 시간이 없습니다. 날짜를 바꿔 주세요.";
+      } else {
+        hint.hidden = true;
+        hint.textContent = "";
+      }
+    }
+    $$("#edSlots button").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        editCtx.ed.time = btn.dataset.time;
+        drawEditSlots();
+      });
+    });
+  }
+
+  function errMsg(err) { return String((err && err.message) || err || "알 수 없는 오류"); }
+
+  /* 서버 상태 변경 — 실패하면 reject (기존 updateStatus는 실패를 삼키므로 변경용으로 따로 사용) */
+  function pushStatus(id, status) {
+    return postRemote({ action: "status", id: id, status: status }).then(function (res) {
+      if (res && res.booking) {
+        var nb = normalize(res.booking); nb.server = true; nb.pending = false;
+        replaceBooking(id, nb); saveBookings();
+      }
+      return res;
+    });
+  }
+  /* 서버 예약 생성 — 실패하면 reject */
+  function pushCreate(rec) {
+    return postRemote({ action: "create", booking: rec }).then(function (res) {
+      if (!res || !res.booking) throw new Error("저장 응답을 받지 못했습니다.");
+      var nb = normalize(res.booking); nb.server = true; nb.pending = false;
+      return nb;
+    });
+  }
+
+  function saveEdit() {
+    if (!editCtx) return;
+    var b = editCtx.old, ed = editCtx.ed;
+    if (!ed.date || !ed.time) { toast("날짜와 시간을 선택해 주세요.", true); return; }
+
+    var applicantName = $("#edApplicant").value.trim();
+    var phone = $("#edPhone").value.trim();
+    var relation = ed.type === "hospital" ? "" : $("#edRelation").value;
+    var note = $("#edNote").value.trim();
+    var returnDate = ed.type === "overnight" ? $("#edReturnDate").value : "";
+    var hospitalName = ed.type === "hospital" ? $("#edHospitalName").value.trim() : "";
+
+    if (hasUnsafeText(applicantName) || hasUnsafeText(note) || hasUnsafeText(hospitalName)) {
+      toast("사용할 수 없는 문자(< > { } 등)가 있습니다. 내용을 지우고 다시 입력해 주세요.", true);
+      return;
+    }
+    if (!applicantName) { toast("신청자 성함을 입력해 주세요.", true); return; }
+    if (ed.type !== "hospital" && !relation) { toast("관계를 선택해 주세요.", true); return; }
+    if (!validPhone(phone)) { toast("연락처를 정확히 입력해 주세요. (예: 010-1234-5678)", true); return; }
+    if (ed.type === "overnight" && (!returnDate || returnDate <= ed.date)) {
+      toast("복귀 예정일을 외출일 다음 날 이후로 선택해 주세요.", true);
+      return;
+    }
+    var chk = canBook(ed.date, ed.time, ed.type, b.id);
+    if (!chk.ok) { toast(chk.reason, true); drawEditSlots(); return; }
+
+    var changed = !(ed.type === b.type && ed.date === b.date && ed.time === b.time &&
+      applicantName === b.applicantName && formatPhone(phone) === b.phone &&
+      relation === b.relation && note === (b.note || "") &&
+      returnDate === (b.returnDate || "") && hospitalName === (b.hospitalName || ""));
+    if (!changed) { closeSheet(); toast("변경된 내용이 없습니다."); return; }
+
+    var nowIso = new Date().toISOString();
+    var data = {
+      type: ed.type, date: ed.date, time: ed.time,
+      applicantName: sanitizeText(applicantName, 40),
+      phone: formatPhone(phone),
+      relation: sanitizeText(relation, 20),
+      note: sanitizeText(note, 300),
+      returnDate: returnDate,
+      hospitalName: sanitizeText(hospitalName, 60)
+    };
+    var btn = $("#edSave");
+
+    /* 1) 서버 연동이 없는 기기: 이 기기에 저장된 예약을 그대로 고칩니다. (접수번호 유지) */
+    if (!settings.webAppUrl) {
+      for (var k in data) b[k] = data[k];
+      b.updatedAt = nowIso;
+      saveBookings();
+      closeSheet();
+      toast("예약이 변경되었습니다.");
+      editCtx = null;
+      renderMine(); renderSlots(); renderCalendar();
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "변경 중…";
+
+    var rec = normalize({
+      id: makeId(), type: data.type, date: data.date, time: data.time,
+      elderName: b.elderName, applicantName: data.applicantName, phone: data.phone,
+      relation: data.relation, note: data.note, returnDate: data.returnDate,
+      hospitalName: data.hospitalName, status: "pending",
+      createdAt: nowIso, updatedAt: nowIso, pending: false, server: false
+    });
+
+    var sameSlotKey = rec.date === b.date && rec.time === b.time && rec.type === b.type;
+    var dedupSame = sameSlotKey && digits(rec.phone) === digits(b.phone);
+    var okWithOld = canBook(rec.date, rec.time, rec.type).ok;
+    var okWithoutOld = canBook(rec.date, rec.time, rec.type, b.id).ok;
+    var cancelFirst = dedupSame || (!okWithOld && okWithoutOld);
+
+    var oldStatus = b.status;
+    var canceled = false, created = null;
+    var chain;
+
+    if (cancelFirst) {
+      chain = pushStatus(b.id, "canceled").then(function () {
+        canceled = true;
+        return pushCreate(rec);
+      });
+    } else {
+      chain = pushCreate(rec).then(function (nb) {
+        created = nb;
+        return pushStatus(b.id, "canceled");
+      });
+    }
+
+    chain.then(function (res) {
+      if (!created) created = res;
+      finishEdit(b, created, false);
+    }).catch(function (err) {
+      btn.disabled = false;
+      btn.textContent = "변경 저장";
+      if (created) { finishEdit(b, created, true); return; }         // 새 예약은 접수, 기존 취소만 실패
+      if (canceled) {                                                // 기존 취소만 된 상태 → 되돌리기
+        pushStatus(b.id, oldStatus).then(function () {
+          toast("예약을 변경하지 못했습니다. " + errMsg(err), true);
+        }, function () {
+          toast("기존 예약 취소를 되돌리지 못했습니다. 요양원(031-355-8700)에 꼭 알려 주세요.", true);
+        });
+        return;
+      }
+      toast("예약을 변경하지 못했습니다. " + errMsg(err), true);
+    });
+  }
+
+  function finishEdit(old, created, cancelFailed) {
+    closeSheet();
+    editCtx = null;
+    replaceBooking(created.id, created);
+    if (!cancelFailed) {
+      for (var i = 0; i < bookings.length; i++) {
+        if (bookings[i].id === old.id) {
+          bookings[i].status = "canceled";
+          bookings[i].updatedAt = new Date().toISOString();
+        }
+      }
+    }
+    saveBookings();
+    renderMine(); renderSlots(); renderCalendar();
+    if (state.view === "admin") renderAdmin();
+    toast(cancelFailed
+      ? "새 예약이 접수되었습니다. 기존 예약 취소는 전달되지 않았으니 요양원(031-355-8700)에 알려 주세요."
+      : "예약이 변경되었습니다. 요양원 확인 후 확정됩니다.", !!cancelFailed);
   }
 
   /* =====================================================================
