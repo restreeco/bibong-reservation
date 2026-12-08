@@ -1063,6 +1063,9 @@
       return { ok: false, reason: "월·화·수요일 오전은 예약할 수 없습니다." };
     }
     if (type !== "visit") return { ok: true };   // 외출·외박은 인원·건수 제한 없음
+    if (dateStr === "2026-12-22") {
+      return { ok: false, reason: "해당 날짜는 오후 예약이 모두 마감되었습니다." };
+    }
     if (isRestrictedDay(dateStr) && dayCount(dateStr, exceptId) >= CONFIG.dailyCap) {
       return { ok: false, reason: "해당 날짜는 오후 " + CONFIG.dailyCap + "건이 모두 찼습니다." };
     }
@@ -1081,6 +1084,7 @@
   }
   function quotaText(dateStr) {
     if (!isRestrictedDay(dateStr)) return null;
+    if (dateStr === "2026-12-22") return { used: CONFIG.dailyCap, cap: CONFIG.dailyCap, left: 0 };
     var used = dayCount(dateStr);
     return { used: used, cap: CONFIG.dailyCap, left: Math.max(0, CONFIG.dailyCap - used) };
   }
