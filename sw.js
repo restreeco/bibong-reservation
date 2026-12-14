@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bibong-res-pwa-v11';
+const CACHE_NAME = 'bibong-res-pwa-v12';
 const ASSETS = [
   '/bibong-reservation/',
   '/bibong-reservation/index.html',
