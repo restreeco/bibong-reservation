@@ -701,6 +701,7 @@
           <ul class="info-list">
             <li><b>면회 시간</b> — 최소 하루 전(내일 이후) 예약 필수 · 목·금·토·일 10:30·11:00·13:30·14:00·15:00·16:00<br>월·화·수 13:30~16:00 (오후 하루 3건, 시간당 2팀)</li>
             <li><b>외출·외박</b> — 면회와 같이 6개 시간대 모두 인원·건수 제한 없이 예약할 수 있고, 월·화·수요일에도 오전(10:30·11:00)부터 신청할 수 있습니다.</li>
+            <li><b>퇴소 어르신</b> — 퇴소하신 어르신은 면회·외출·외박 예약을 신청할 수 없습니다.</li>
             <li><b>변경·취소</b> — <b>내 예약</b> 탭에서 어르신 성함과 연락처로 조회한 뒤 변경하거나 취소할 수 있습니다.</li>
             <li><b>문의</b> — 요양원 사무실 031-355-8700</li>
           </ul>
@@ -910,6 +911,8 @@
     canceled:  { label: "취소됨" }
   };
 
+  // 2026-12-18: 퇴소 상태 어르신 예약 차단 안내 문구 (Apps Script RESIDENT_BLOCK_MSG 와 동일)
+  var RESIDENT_BLOCK_MSG = "퇴소하신 어르신은 면회 예약이 불가합니다. 요양원으로 문의해 주세요.";
   var STORE_KEY = "bibong.bookings.v1";
   var SET_KEY = "bibong.settings.v1";
   var SESSION_KEY = "bibong.admin.session";
@@ -1577,6 +1580,42 @@
     });
   });
 
+  // 2026-12-18: 퇴소 어르신 성함 안내 (클라이언트 1차 차단 — 최종 차단은 서버 create 에서도 함)
+  var ELDER_ERR_DEFAULT = "어르신 성함을 입력해 주세요.";
+  var elderStatusSeq = 0;
+  function showResidentBlock(msg) {
+    var m = msg || RESIDENT_BLOCK_MSG;
+    var field = $("#fElder");
+    if (field) {
+      var err = field.querySelector(".err");
+      if (err) err.textContent = m;
+    }
+    setInvalid("#fElder", true);
+    toast(m, true);
+    var el = $("#elderName");
+    if (el) { try { el.focus(); el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }
+  }
+  (function () {
+    var el = $("#elderName");
+    if (!el) return;
+    el.addEventListener("input", function () {
+      var err = $("#fElder .err");
+      if (err) err.textContent = ELDER_ERR_DEFAULT;
+      elderStatusSeq++;
+    });
+    el.addEventListener("blur", function () {
+      var nm = el.value.trim();
+      if (nm.length < 2 || !settings.webAppUrl) return;
+      var seq = ++elderStatusSeq;
+      residentStatus(nm).then(function (rs) {
+        if (seq !== elderStatusSeq) return;
+        if (!rs || (rs.status !== "discharged" && rs.blocked !== true)) return;
+        if (el.value.trim() !== nm) return;
+        showResidentBlock(rs.message);
+      });
+    });
+  })();
+
   $("#bookingForm").addEventListener("submit", function (e) {
     e.preventDefault();
     submitBooking();
@@ -1655,52 +1694,72 @@
       return;
     }
 
-    var record = normalize({
-      id: makeId(),
-      type: state.type,
-      date: state.date,
-      time: state.time,
-      elderName: sanitizeText(data.elderName, 40),
-      applicantName: sanitizeText(data.applicantName, 40),
-      phone: formatPhone(data.phone),
-      relation: sanitizeText(data.relation, 20),
-      note: sanitizeText(data.note, 300),
-      returnDate: data.returnDate,
-      hospitalName: sanitizeText(data.hospitalName, 60),
-      status: "pending",
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      pending: !!settings.webAppUrl,
-      server: false
-    });
-
-    markSubmitted(sig);
-    bookings.unshift(record);
-    saveBookings();
     var btn = $("#submitBtn");
+    if (btn.disabled) return;
     btn.disabled = true;
-    $("#submitLabel").textContent = "신청 중…";
+    $("#submitLabel").textContent = "확인 중…";
 
-    // 원격 저장 시도 (실패해도 이 기기에는 저장됨)
-    sendRemote(record).then(function (res) {
-      btn.disabled = false;
-      $("#submitLabel").textContent = "예약 신청하기";
-      if (res && res.ok && res.booking) {
-        var updated = normalize(res.booking);
-        updated.pending = false; updated.server = true;
-        replaceBooking(record.id, updated);
-        // 서버가 부여한 접수번호 유지
-        record = updated;
-        saveBookings();
+    // 2026-12-18: 서버 재원명단에서 퇴소 여부를 먼저 확인한다 (퇴소면 접수하지 않음)
+    residentStatus(data.elderName).then(function (rs) {
+      if (rs && (rs.status === "discharged" || rs.blocked === true)) {
+        btn.disabled = false;
+        $("#submitLabel").textContent = "예약 신청하기";
+        showResidentBlock(rs.message);
+        return;
       }
-      showSuccess(record);
-      resetForm();
-    }).catch(function (err) {
-      btn.disabled = false;
-      $("#submitLabel").textContent = "예약 신청하기";
-      setSyncState("연결 실패 · 기기에 저장됨 (" + (err.message || err) + ")", "err");
-      showSuccess(record, true);
-      resetForm();
+
+      var record = normalize({
+        id: makeId(),
+        type: state.type,
+        date: state.date,
+        time: state.time,
+        elderName: sanitizeText(data.elderName, 40),
+        applicantName: sanitizeText(data.applicantName, 40),
+        phone: formatPhone(data.phone),
+        relation: sanitizeText(data.relation, 20),
+        note: sanitizeText(data.note, 300),
+        returnDate: data.returnDate,
+        hospitalName: sanitizeText(data.hospitalName, 60),
+        status: "pending",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        pending: !!settings.webAppUrl,
+        server: false
+      });
+
+      markSubmitted(sig);
+      bookings.unshift(record);
+      saveBookings();
+      $("#submitLabel").textContent = "신청 중…";
+
+      // 원격 저장 시도 (실패해도 이 기기에는 저장됨)
+      sendRemote(record).then(function (res) {
+        btn.disabled = false;
+        $("#submitLabel").textContent = "예약 신청하기";
+        if (res && res.ok && res.booking) {
+          var updated = normalize(res.booking);
+          updated.pending = false; updated.server = true;
+          replaceBooking(record.id, updated);
+          // 서버가 부여한 접수번호 유지
+          record = updated;
+          saveBookings();
+        }
+        showSuccess(record);
+        resetForm();
+      }).catch(function (err) {
+        btn.disabled = false;
+        $("#submitLabel").textContent = "예약 신청하기";
+        if (err && err.code === "RESIDENT_DISCHARGED") {
+          bookings = bookings.filter(function (b) { return b.id !== record.id; });
+          try { localStorage.removeItem(GUARD_KEY); } catch (e) {}
+          saveBookings();
+          showResidentBlock(err.message);
+          return;
+        }
+        setSyncState("연결 실패 · 기기에 저장됨 (" + (err.message || err) + ")", "err");
+        showSuccess(record, true);
+        resetForm();
+      });
     });
   }
 
@@ -2097,8 +2156,9 @@
     }
 
     btn.disabled = true;
-    btn.textContent = "변경 중…";
+    btn.textContent = "확인 중…";
 
+    var proceedEdit = function () {
     var rec = normalize({
       id: makeId(), type: data.type, date: data.date, time: data.time,
       elderName: b.elderName, applicantName: data.applicantName, phone: data.phone,
@@ -2145,6 +2205,19 @@
         return;
       }
       toast("예약을 변경하지 못했습니다. " + errMsg(err), true);
+    });
+    };
+
+    // 2026-12-18: 퇴소 어르신은 예약 변경(새 예약 생성)도 차단
+    residentStatus(b.elderName).then(function (rs) {
+      if (rs && (rs.status === "discharged" || rs.blocked === true)) {
+        btn.disabled = false;
+        btn.textContent = "변경 저장";
+        closeSheet();
+        toast(rs.message || RESIDENT_BLOCK_MSG, true);
+        return;
+      }
+      proceedEdit();
     });
   }
 
@@ -2510,6 +2583,17 @@
     return settings.webAppUrl + (settings.webAppUrl.indexOf("?") !== -1 ? "&" : "?") + withQuery;
   }
 
+  /* 재원명단 확인 — 퇴소 여부 (2026-12-18). 이름 하나만 조회하고 명단 전체를 내려받지 않는다. */
+  function residentStatus(name) {
+    var nm = String(name == null ? "" : name).trim();
+    if (!settings.webAppUrl || !nm) return Promise.resolve(null);
+    var url = apiUrl("action=residentStatus&name=" + encodeURIComponent(nm) + "&t=" + Date.now());
+    return fetch(url, { method: "GET", mode: "cors", cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (data) { return data && data.ok === true ? data : null; })
+      .catch(function () { return null; });
+  }
+
   function apiList() {
     if (!settings.webAppUrl) return Promise.reject(new Error("연동 주소가 없습니다."));
     return fetch(apiUrl("action=list&t=" + Date.now()), { method: "GET", mode: "cors", cache: "no-store" })
@@ -2537,7 +2621,11 @@
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }).then(function (data) {
-      if (!data || data.ok !== true) throw new Error((data && data.error) || "저장 실패");
+      if (!data || data.ok !== true) {
+        var e = new Error((data && data.error) || "저장 실패");
+        e.code = (data && data.code) || "";
+        throw e;
+      }
       return data;
     });
   }
